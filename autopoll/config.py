@@ -7,6 +7,7 @@
 
 import json
 import os
+import sys
 from uuid import uuid4
 
 from .i18n import set_language
@@ -25,7 +26,13 @@ DEFAULT_CONFIG = {
     "language": "auto"
 }
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.json")
+# PyInstaller 打包后 __file__ 指向临时目录，需要用 exe 所在目录
+if getattr(sys, 'frozen', False):
+    _base_dir = os.path.dirname(sys.executable)
+else:
+    _base_dir = os.path.dirname(os.path.dirname(__file__))
+
+CONFIG_PATH = os.path.join(_base_dir, "config.json")
 
 
 class ConfigError(Exception):
@@ -47,7 +54,7 @@ class Config:
             raise ConfigError(
                 f"配置文件已生成: {self.config_path}\n"
                 f"请编辑配置文件，填入有效的 Cookie 后重新运行程序。\n"
-                f"Cookie 获取方式：浏览器登录 pollev.com → F12 → Application → Cookies → 复制 pe_auth_token 的值"
+                f"Cookie 获取方式：浏览器登录 pollev.com → F12 → Application → Cookies → 复制 polleverywhere_session_id 的值"
             )
 
         with open(self.config_path, 'r', encoding='utf-8') as f:

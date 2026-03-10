@@ -183,12 +183,30 @@ def main():
 
     args = parser.parse_args()
 
-    print_banner()
+    # 打包 exe 后双击运行时，默认进入 GUI 模式
+    is_frozen = getattr(sys, 'frozen', False)
+    if is_frozen and not args.history and not args.auto:
+        args.gui = True
+
+    if not is_frozen:
+        print_banner()
 
     try:
         config = Config(args.config)
     except ConfigError as e:
-        logger.info(str(e))
+        if is_frozen:
+            # exe 模式下弹窗提示
+            try:
+                import tkinter as tk
+                from tkinter import messagebox
+                root = tk.Tk()
+                root.withdraw()
+                messagebox.showinfo("AutoPoll", str(e))
+                root.destroy()
+            except Exception:
+                pass
+        else:
+            logger.info(str(e))
         return 0
 
     if args.history:

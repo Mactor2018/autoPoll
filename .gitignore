@@ -48,6 +48,11 @@ logs/
 .DS_Store
 Thumbs.db
 
+# PyInstaller
+build/
+dist/
+*.spec
+
 # Special .md
 original_plan.md
 revision_plan.md
