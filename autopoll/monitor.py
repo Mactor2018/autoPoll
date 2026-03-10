@@ -13,6 +13,7 @@ from typing import Optional
 from .endpoints import ENDPOINTS
 from .auth import Auth, CookieExpiredError
 from .logger import setup_logger
+from .i18n import _
 
 logger = setup_logger("autopoll.monitor")
 
@@ -48,14 +49,14 @@ class PollMonitor:
         try:
             self._firehose_token = self.auth.get_firehose_token()
             if self._firehose_token:
-                logger.info("Firehose Token 获取成功。")
+                logger.info(_("monitor.firehose_ok"))
             else:
-                logger.info("该主持人不需要 Firehose Token，使用无 Token 模式。")
+                logger.info(_("monitor.firehose_no_token"))
             self._retry_count = 0
         except CookieExpiredError:
             raise
         except Exception as e:
-            logger.warning(f"获取 Firehose Token 失败: {e}")
+            logger.warning(_("monitor.firehose_fail", error=e))
             self._firehose_token = None
 
     def check_new_poll(self) -> Optional[dict]:
@@ -112,8 +113,7 @@ class PollMonitor:
             self._retry_count += 1
             if self._retry_count >= self._max_retries:
                 logger.warning(
-                    f"连续 {self._max_retries} 次网络错误，"
-                    f"尝试刷新 Firehose Token..."
+                    _("monitor.retrying_firehose", n=self._max_retries)
                 )
                 self._init_firehose()
             return None
@@ -126,12 +126,12 @@ class PollMonitor:
         """启动监控（设置标志位，实际循环在 main 中控制）。"""
         self._running = True
         self._init_firehose()
-        logger.info(f"开始监控 [{self.auth.host}] 的 poll（间隔 {self.poll_interval}s）...")
+        logger.info(_("monitor.started", host=self.auth.host, interval=self.poll_interval))
 
     def stop(self):
         """停止监控。"""
         self._running = False
-        logger.info("监控已停止。")
+        logger.info(_("monitor.stopped"))
 
     @property
     def is_running(self) -> bool:

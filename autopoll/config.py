@@ -9,6 +9,8 @@ import json
 import os
 from uuid import uuid4
 
+from .i18n import set_language
+
 
 # 默认配置模板
 DEFAULT_CONFIG = {
@@ -19,7 +21,8 @@ DEFAULT_CONFIG = {
     "poll_interval": 5,
     "answer_delay": 2,
     "user_choice_timeout": 30,
-    "log_dir": "logs"
+    "log_dir": "logs",
+    "language": "auto"
 }
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.json")
@@ -51,6 +54,11 @@ class Config:
             self._data = json.load(f)
 
         self._validate()
+
+        # 应用语言设置
+        lang = self._data.get("language", "auto")
+        if lang in ("zh", "en"):
+            set_language(lang)
 
     def _create_default(self):
         """生成默认配置文件。"""
@@ -100,6 +108,10 @@ class Config:
     @property
     def log_dir(self) -> str:
         return self._data.get("log_dir", "logs")
+
+    @property
+    def language(self) -> str:
+        return self._data.get("language", "auto")
 
     def update_cookie(self, key: str, value: str):
         """更新单个 Cookie 值并保存。"""

@@ -23,6 +23,7 @@ from .voter import Voter, VoteError
 from .logger import setup_logger, VoteHistoryLogger
 from .notifier import notify_new_poll
 from .endpoints import ENDPOINTS
+from .i18n import _
 
 logger = setup_logger("autopoll.gui")
 
@@ -38,7 +39,7 @@ class PollDialog(tk.Toplevel):
     def __init__(self, parent, poll_title: str, options: list[dict],
                  timeout: float = 30):
         super().__init__(parent)
-        self.title("🆕 新 Poll 检测到！")
+        self.title(_("dialog.title"))
         self.configure(bg="#1e1e2e")
         self.resizable(False, False)
 
@@ -80,7 +81,7 @@ class PollDialog(tk.Toplevel):
         title_frame.pack(fill="x")
 
         tk.Label(
-            title_frame, text="🗳️ 新 Poll",
+            title_frame, text=_("dialog.sub_header"),
             font=("Segoe UI", 11, "bold"), fg="#89b4fa", bg="#313244"
         ).pack(anchor="w")
 
@@ -95,7 +96,7 @@ class PollDialog(tk.Toplevel):
         options_frame.pack(fill="x")
 
         tk.Label(
-            options_frame, text="请选择一个选项:",
+            options_frame, text=_("dialog.prompt"),
             font=("Segoe UI", 10), fg="#a6adc8", bg="#1e1e2e"
         ).pack(anchor="w", pady=(0, 8))
 
@@ -127,7 +128,7 @@ class PollDialog(tk.Toplevel):
 
         self.countdown_label = tk.Label(
             countdown_frame,
-            text=f"⏳ {int(self.timeout)}s 后自动随机选择...",
+            text=_("dialog.countdown", sec=int(self.timeout)),
             font=("Segoe UI", 9), fg="#6c7086", bg="#1e1e2e"
         )
         self.countdown_label.pack(anchor="w")
@@ -165,7 +166,7 @@ class PollDialog(tk.Toplevel):
         self._remaining -= 1
         self.progress["value"] = max(0, self._remaining)
         self.countdown_label.config(
-            text=f"⏳ {max(0, int(self._remaining))}s 后自动随机选择..."
+            text=_("dialog.countdown", sec=max(0, int(self._remaining)))
         )
 
         if self._remaining <= 0:
@@ -196,7 +197,7 @@ class AutoPollGUI:
     def __init__(self, config: Config):
         self.config = config
         self.root = tk.Tk()
-        self.root.title("AutoPoll v2.0")
+        self.root.title(_("gui.title"))
         self.root.configure(bg="#1e1e2e")
         self.root.minsize(600, 500)
 
@@ -219,7 +220,7 @@ class AutoPollGUI:
         header.pack(fill="x")
 
         tk.Label(
-            header, text="🗳️ AutoPoll",
+            header, text=_("gui.header"),
             font=("Segoe UI", 16, "bold"), fg="#89b4fa", bg="#313244"
         ).pack(side="left")
 
@@ -230,7 +231,7 @@ class AutoPollGUI:
 
         # ===== 状态面板 =====
         status_frame = tk.LabelFrame(
-            self.root, text=" 状态 ", font=("Segoe UI", 10, "bold"),
+            self.root, text=_("gui.status_label"), font=("Segoe UI", 10, "bold"),
             fg="#cdd6f4", bg="#1e1e2e", padx=15, pady=10,
             relief="groove", bd=1
         )
@@ -241,7 +242,7 @@ class AutoPollGUI:
 
         # 主持人
         tk.Label(
-            info_grid, text="主持人:", font=("Segoe UI", 10),
+            info_grid, text=_("gui.host"), font=("Segoe UI", 10),
             fg="#a6adc8", bg="#1e1e2e"
         ).grid(row=0, column=0, sticky="w", padx=(0, 8))
 
@@ -250,21 +251,19 @@ class AutoPollGUI:
             font=("Segoe UI", 10, "bold"), fg="#a6e3a1", bg="#1e1e2e"
         ).grid(row=0, column=1, sticky="w")
 
-        # 状态
         tk.Label(
-            info_grid, text="状态:", font=("Segoe UI", 10),
+            info_grid, text=_("gui.status"), font=("Segoe UI", 10),
             fg="#a6adc8", bg="#1e1e2e"
         ).grid(row=0, column=2, sticky="w", padx=(30, 8))
 
         self.status_label = tk.Label(
-            info_grid, text="⏹ 未启动",
+            info_grid, text=_("gui.status.idle"),
             font=("Segoe UI", 10, "bold"), fg="#f9e2af", bg="#1e1e2e"
         )
         self.status_label.grid(row=0, column=3, sticky="w")
 
-        # 投票计数
         tk.Label(
-            info_grid, text="已投票:", font=("Segoe UI", 10),
+            info_grid, text=_("gui.votes_count"), font=("Segoe UI", 10),
             fg="#a6adc8", bg="#1e1e2e"
         ).grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(5, 0))
 
@@ -274,9 +273,8 @@ class AutoPollGUI:
         )
         self.vote_count_label.grid(row=1, column=1, sticky="w", pady=(5, 0))
 
-        # 超时设置
         tk.Label(
-            info_grid, text="选择超时:", font=("Segoe UI", 10),
+            info_grid, text=_("gui.timeout_label"), font=("Segoe UI", 10),
             fg="#a6adc8", bg="#1e1e2e"
         ).grid(row=1, column=2, sticky="w", padx=(30, 8), pady=(5, 0))
 
@@ -290,7 +288,7 @@ class AutoPollGUI:
         btn_frame.pack(fill="x", padx=15)
 
         self.start_btn = tk.Button(
-            btn_frame, text="▶ 开始监控", font=("Segoe UI", 11, "bold"),
+            btn_frame, text=_("gui.btn_start"), font=("Segoe UI", 11, "bold"),
             fg="#1e1e2e", bg="#a6e3a1", activebackground="#94d89a",
             relief="flat", cursor="hand2", padx=20, pady=6,
             command=self._toggle_monitoring
@@ -298,7 +296,7 @@ class AutoPollGUI:
         self.start_btn.pack(side="left")
 
         self.log_text_btn = tk.Button(
-            btn_frame, text="📜 日志", font=("Segoe UI", 10),
+            btn_frame, text=_("gui.btn_log"), font=("Segoe UI", 10),
             fg="#cdd6f4", bg="#45475a", activebackground="#585b70",
             relief="flat", cursor="hand2", padx=12, pady=6,
             command=self._toggle_log
@@ -307,7 +305,7 @@ class AutoPollGUI:
 
         # ===== 投票历史表格 =====
         history_frame = tk.LabelFrame(
-            self.root, text=" 投票历史 ", font=("Segoe UI", 10, "bold"),
+            self.root, text=_("gui.history_frame"), font=("Segoe UI", 10, "bold"),
             fg="#cdd6f4", bg="#1e1e2e", padx=10, pady=10,
             relief="groove", bd=1
         )
@@ -334,10 +332,10 @@ class AutoPollGUI:
             history_frame, columns=columns, show="headings",
             style="history.Treeview", height=10
         )
-        self.history_tree.heading("time", text="时间")
-        self.history_tree.heading("title", text="Poll 标题")
-        self.history_tree.heading("option", text="选择")
-        self.history_tree.heading("status", text="状态")
+        self.history_tree.heading("time", text=_("gui.col_time"))
+        self.history_tree.heading("title", text=_("gui.col_title"))
+        self.history_tree.heading("option", text=_("gui.col_option"))
+        self.history_tree.heading("status", text=_("gui.col_status"))
 
         self.history_tree.column("time", width=130, minwidth=100)
         self.history_tree.column("title", width=200, minwidth=100)
@@ -355,7 +353,7 @@ class AutoPollGUI:
 
         # ===== 日志面板（默认隐藏） =====
         self.log_frame = tk.LabelFrame(
-            self.root, text=" 运行日志 ", font=("Segoe UI", 10, "bold"),
+            self.root, text=_("gui.log_frame"), font=("Segoe UI", 10, "bold"),
             fg="#cdd6f4", bg="#1e1e2e", padx=10, pady=10,
             relief="groove", bd=1
         )
@@ -413,17 +411,17 @@ class AutoPollGUI:
     def _start_monitoring(self):
         """启动后台监控线程。"""
         self._append_log("正在初始化认证...")
-        self.status_label.config(text="🔄 连接中...", fg="#f9e2af")
+        self.status_label.config(text=_("gui.status.connecting"), fg="#f9e2af")
 
         try:
             self.auth = Auth(host=self.config.host, cookies=self.config.cookies)
             self.auth.validate_cookie()
         except CookieExpiredError as e:
-            messagebox.showerror("Cookie 过期", str(e))
-            self.status_label.config(text="❌ Cookie 无效", fg="#f38ba8")
+            messagebox.showerror(_("gui.error.cookie_title"), str(e))
+            self.status_label.config(text=_("gui.status.cookie_invalid"), fg="#f38ba8")
             return
         except AuthError as e:
-            self._append_log(f"⚠️ Cookie 验证未能确认: {e}，继续尝试...")
+            self._append_log(_("gui.log.cookie_warn", error=e))
 
         self.history_logger = VoteHistoryLogger(self.config.log_dir)
         self.monitor = PollMonitor(self.auth, poll_interval=self.config.poll_interval)
@@ -432,9 +430,9 @@ class AutoPollGUI:
         self.monitor.start()
         self._monitoring = True
 
-        self.status_label.config(text="🟢 监控中", fg="#a6e3a1")
-        self.start_btn.config(text="⏹ 停止监控", bg="#f38ba8")
-        self._append_log(f"✅ 开始监控 [{self.config.host}]")
+        self.status_label.config(text=_("gui.status.monitoring"), fg="#a6e3a1")
+        self.start_btn.config(text=_("gui.btn_stop"), bg="#f38ba8")
+        self._append_log(_("gui.log.started", host=self.config.host))
 
         self._monitor_thread = threading.Thread(
             target=self._monitor_loop, daemon=True
@@ -449,9 +447,9 @@ class AutoPollGUI:
         if self.auth:
             self.auth.close()
 
-        self.status_label.config(text="⏹ 已停止", fg="#f9e2af")
-        self.start_btn.config(text="▶ 开始监控", bg="#a6e3a1")
-        self._append_log("⏹ 监控已停止。")
+        self.status_label.config(text=_("gui.status.stopped"), fg="#f9e2af")
+        self.start_btn.config(text=_("gui.btn_start"), bg="#a6e3a1")
+        self._append_log(_("gui.log.stopped"))
 
     def _monitor_loop(self):
         """后台监控线程主循环。"""
@@ -463,7 +461,7 @@ class AutoPollGUI:
                     poll_uid = poll_info.get('uid', '')
                     poll_type = poll_info.get('type', 'unknown')
 
-                    self._event_queue.put(("log", f"🆕 新 poll！(类型: {poll_type})"))
+                    self._event_queue.put(("log", _("gui.log.new_poll", type=poll_type)))
 
                     if self.config.answer_delay > 0:
                         time.sleep(self.config.answer_delay)
@@ -478,17 +476,17 @@ class AutoPollGUI:
                     }))
 
                 # 等待下一轮
-                for _ in range(int(self.config.poll_interval * 10)):
+                for _tick in range(int(self.config.poll_interval * 10)):
                     if not self._monitoring:
                         break
                     time.sleep(0.1)
 
             except CookieExpiredError:
-                self._event_queue.put(("error", "Cookie 已过期！请更新后重新开始。"))
+                self._event_queue.put(("error", _("gui.error.cookie_expired")))
                 self._event_queue.put(("stop", None))
                 break
             except Exception as e:
-                self._event_queue.put(("log", f"⚠️ 错误: {e}"))
+                self._event_queue.put(("log", _("gui.log.network_error", error=e)))
 
     def _process_events(self):
         """处理后台线程发来的事件（在主线程执行）。"""
@@ -524,7 +522,7 @@ class AutoPollGUI:
             poll_title = poll_data.get('title', '未知标题')
 
             if not options:
-                self._append_log(f"Poll [{poll_uid}] 无选项，跳过。")
+                self._append_log(_("gui.log.no_options", uid=poll_uid))
                 return
 
             option_values = [
@@ -556,7 +554,7 @@ class AutoPollGUI:
             )
 
             # 提交投票
-            self._append_log(f"✉️ 提交投票: {option_value}")
+            self._append_log(_("gui.log.submitting", choice=option_value))
 
             result = self.voter._submit_vote(
                 poll_uid, option_id, option_value, poll_title
@@ -572,17 +570,16 @@ class AutoPollGUI:
             count = self.monitor.answered_count
             self.vote_count_label.config(text=str(count))
 
-            status_text = "成功" if success else "失败"
-            self._append_log(
-                f"{'✅' if success else '❌'} 投票{status_text}: "
-                f"{poll_title} → {option_value}"
-            )
+            if success:
+                self._append_log(_("gui.log.vote_ok", title=poll_title, choice=option_value))
+            else:
+                self._append_log(_("gui.log.vote_fail", title=poll_title, choice=option_value))
 
         except CookieExpiredError:
-            self._event_queue.put(("error", "Cookie 已过期！"))
+            self._event_queue.put(("error", _("gui.error.cookie_expired_short")))
             self._stop_monitoring()
         except Exception as e:
-            self._append_log(f"❌ 投票出错: {e}")
+            self._append_log(_("gui.log.vote_error", error=e))
 
     def run(self):
         """启动 GUI 主循环。"""

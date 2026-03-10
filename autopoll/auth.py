@@ -11,6 +11,7 @@ from typing import Optional
 
 from .endpoints import ENDPOINTS
 from .logger import setup_logger
+from .i18n import _
 
 logger = setup_logger("autopoll.auth")
 
@@ -103,9 +104,7 @@ class Auth:
 
             if r.status_code in (401, 403):
                 raise CookieExpiredError(
-                    "Cookie 已过期或无效！\n"
-                    "请重新从浏览器获取 polleverywhere_session_id 值，\n"
-                    "更新 config.json 后重新运行程序。"
+                    _("auth.cookie_expired", code=r.status_code)
                 )
 
             if r.status_code == 404:
@@ -145,7 +144,7 @@ class Auth:
 
             if r.status_code in (401, 403):
                 raise CookieExpiredError(
-                    "Cookie 已过期！请更新 config.json 中的 pe_auth_token。"
+                    _("auth.cookie_expired", code=r.status_code)
                 )
 
             r.raise_for_status()
@@ -169,8 +168,7 @@ class Auth:
         """
         if response.status_code in (401, 403):
             raise CookieExpiredError(
-                "Cookie 已过期！请更新 config.json 中的 pe_auth_token，\n"
-                "然后重新运行程序。"
+                _("auth.cookie_expired", code=response.status_code)
             )
         return True
 

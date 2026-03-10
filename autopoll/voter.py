@@ -18,6 +18,7 @@ from .endpoints import ENDPOINTS
 from .auth import Auth, CookieExpiredError
 from .logger import setup_logger, VoteHistoryLogger
 from .notifier import notify_new_poll
+from .i18n import _
 
 logger = setup_logger("autopoll.voter")
 
@@ -113,11 +114,9 @@ class Voter:
         status = "success" if r.status_code in (200, 201) else "failed"
 
         if status == "success":
-            logger.info(f"✅ 投票成功！选择了 [{option_value}]")
+            logger.info(_("vote.success", choice=option_value))
         else:
-            logger.warning(
-                f"⚠️ 投票可能失败 (HTTP {r.status_code}): {r.text[:200]}"
-            )
+            logger.warning(_("vote.fail", code=r.status_code, text=r.text[:200]))
 
         self.history.record_vote(
             poll_id=poll_uid,
@@ -158,24 +157,24 @@ class Voter:
             option_id = selected.get('id')
             option_value = selected.get('value', selected.get('keyword', '未知选项'))
 
-            logger.info(f"🎯 Poll: {poll_title}")
-            logger.info(f"   可选项: {[o.get('value', o.get('keyword', '?')) for o in options]}")
-            logger.info(f"   随机选择: {option_value}")
+            logger.info(_("vote.poll_title", title=poll_title))
+            logger.info(_("vote.options", options=[o.get('value', o.get('keyword', '?')) for o in options]))
+            logger.info(_("vote.random_choice", choice=option_value))
 
             return self._submit_vote(poll_uid, option_id, option_value, poll_title)
 
         except CookieExpiredError:
             raise
         except VoteError as e:
-            logger.error(f"❌ 投票失败: {e}")
+            logger.error(_("vote.error", error=e))
             self.history.record_vote(
-                poll_id=poll_uid, poll_title="获取失败",
+                poll_id=poll_uid, poll_title="fetch_failed",
                 selected_option="N/A", selected_option_id=0,
                 status="error", response_code=0,
             )
             return None
         except Exception as e:
-            logger.error(f"❌ 未知错误: {e}")
+            logger.error(_("vote.unknown_error", error=e))
             return None
 
     def interactive_vote(self, poll_uid: str, timeout: float = 30) -> Optional[dict]:

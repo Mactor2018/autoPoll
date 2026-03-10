@@ -1,4 +1,4 @@
-# 🗳️ AutoPoll — PollEverywhere Automation & GUI Tool / 自动投票与图形化工具
+# 🗳️ AutoPoll (PollEverywhere Automation & GUI Tool) / PollEverywhere自动投票
 
 [English](#english) | [中文](#chinese)
 
@@ -22,11 +22,34 @@ AutoPoll is an advanced monitoring and voting tool for [PollEverywhere](https://
    ```bash
    git clone https://github.com/Mactor2018/autoPoll.git
    cd AutoPoll
+   conda create -n autopoll python=3.10 -y
+   conda activate autopoll 
    pip install -r requirements.txt
    ```
 2. **Configuration**: 
    - Get your `polleverywhere_session_id` from browser cookies at `pollev.com`.
    - Run `main.py` once to generate `config.json`, then fill in your credentials.
+   ```json
+   {
+     "host": "your_presenter_id",
+     "cookies": {
+       "polleverywhere_session_id": "<from browser DevTools>"
+     },
+     "poll_interval": 5,
+     "answer_delay": 2,
+     "user_choice_timeout": 30,
+     "log_dir": "logs",
+     "language": "auto"
+   }
+   ```
+   | Field | Description |
+   |---|---|
+   | `host` | Presenter ID on PollEverywhere |
+   | `polleverywhere_session_id` | Session cookie from browser (F12 → Application → Cookies) |
+   | `poll_interval` | Polling interval in seconds |
+   | `answer_delay` | Delay before submitting vote (seconds) |
+   | `user_choice_timeout` | Seconds to wait for user choice before auto-submitting |
+   | `language` | `"zh"` (Chinese), `"en"` (English), or `"auto"` (detect from system) |
 3. **Run**:
    - `python main.py --gui` (GUI Mode)
    - `python main.py` (Interactive CLI)
@@ -52,11 +75,34 @@ AutoPoll 是一个为 [PollEverywhere](https://pollev.com/) 准备的高级自�
    ```bash
    git clone https://github.com/Mactor2018/autoPoll.git
    cd AutoPoll
+   conda create -n autopoll python=3.10 -y
+   conda activate autopoll
    pip install -r requirements.txt
    ```
 2. **配置说明**：
    - 从浏览器登录 `pollev.com` 的 Cookie 中获取 `polleverywhere_session_id`。
    - 运行程序生成 `config.json` 后，填入主持人 ID 与 Cookie。
+   ```json
+   {
+     "host": "主持人 ID",
+     "cookies": {
+       "polleverywhere_session_id": "<从浏览器 DevTools 获取>"
+     },
+     "poll_interval": 5,
+     "answer_delay": 2,
+     "user_choice_timeout": 30,
+     "log_dir": "logs",
+     "language": "auto"
+   }
+   ```
+   | 字段 | 说明 |
+   |---|---|
+   | `host` | PollEverywhere 主持人 ID |
+   | `polleverywhere_session_id` | 浏览器 Cookie（F12 → Application → Cookies） |
+   | `poll_interval` | 轮询间隔（秒） |
+   | `answer_delay` | 检测到 Poll 后延迟投票时间（秒） |
+   | `user_choice_timeout` | 等待用户选择的超时时间（秒），超时自动提交 |
+   | `language` | `"zh"`（中文）、`"en"`（英文）或 `"auto"`（根据系统语言自动判断） |
 3. **运行方式**：
    - `python main.py --gui` (图形界面模式)
    - `python main.py` (默认交互模式)

@@ -6,6 +6,7 @@ Windows 11 系统通知模块。
 
 import sys
 from .logger import setup_logger
+from .i18n import _
 
 logger = setup_logger("autopoll.notifier")
 
@@ -33,16 +34,17 @@ def notify_new_poll(title: str, options: list[str] | None = None):
     if not _toast_available:
         return
 
-    body = "检测到新的 Poll，请尽快作答！"
+    body = _("notifier.title")
     if options:
-        body += "\n选项: " + " / ".join(options[:5])
+        options_label = _("notifier.options_label")
+        body += f"\n{options_label}: " + " / ".join(options[:5])
 
     try:
         notify(
-            title=f"🗳️ 新 Poll: {title}",
+            title=f"🗳️ {title}",
             body=body,
             app_id="AutoPoll",
             duration="short",
         )
     except Exception as e:
-        logger.debug(f"发送通知失败: {e}")
+        logger.debug(f"Notification failed: {e}")
