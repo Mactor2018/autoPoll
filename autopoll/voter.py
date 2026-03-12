@@ -43,6 +43,7 @@ class Voter:
         """
         self.auth = auth
         self.history = history_logger
+        self._last_locked_poll = None
 
     def get_poll_options(self, poll_uid: str) -> dict:
         """
@@ -144,6 +145,15 @@ class Voter:
             options = poll_data.get('options', [])
             poll_title = poll_data.get('title', '未知标题')
 
+            state = poll_data.get('state', 'opened')
+            if state != 'opened':
+                if getattr(self, '_last_locked_poll', None) != poll_uid:
+                    logger.warning(f"⏳ Poll [{poll_title}] 当前状态为 '{state}'，等待开放...")
+                    self._last_locked_poll = poll_uid
+                return {"status": "locked", "code": 422}
+            
+            self._last_locked_poll = None
+
             if not options:
                 logger.warning(f"Poll [{poll_uid}] 没有可选选项，跳过。")
                 self.history.record_vote(
@@ -189,6 +199,15 @@ class Voter:
             poll_data = self.get_poll_options(poll_uid)
             options = poll_data.get('options', [])
             poll_title = poll_data.get('title', '未知标题')
+
+            state = poll_data.get('state', 'opened')
+            if state != 'opened':
+                if getattr(self, '_last_locked_poll', None) != poll_uid:
+                    logger.warning(f"⏳ Poll [{poll_title}] 当前状态为 '{state}'，等待开放...")
+                    self._last_locked_poll = poll_uid
+                return {"status": "locked", "code": 422}
+            
+            self._last_locked_poll = None
 
             if not options:
                 logger.warning(f"Poll [{poll_uid}] 没有可选选项，跳过。")
@@ -246,49 +265,77 @@ class Voter:
 
     def _input_with_timeout(self, timeout: float, max_option: int) -> Optional[int]:
         """
-        带超时和倒计时的用户输入。
+        带超时和倒计时的用户输入。不使用原生的 input() 以避免阻塞后台线程。
 
         :param timeout: 超时秒数
         :param max_option: 最大选项编号
         :return: 用户选择的选项索引 (0-based)，或 None（超时）
         """
-        result = [None]  # 用列表存结果以便线程修改
-        input_done = threading.Event()
+        import sys
+        
+        start_time = time.time()
+        result_str = ""
+        last_remaining = int(timeout) + 1
 
-        def _read_input():
-            try:
-                while not input_done.is_set():
-                    line = input("  >>> 输入选项编号: ").strip()
-                    if not line:
-                        continue
-                    try:
-                        choice = int(line)
-                        if 1 <= choice <= max_option:
-                            result[0] = choice - 1  # 转为 0-based 索引
-                            input_done.set()
-                            return
-                        else:
-                            print(f"  ⚠️ 请输入 1-{max_option} 之间的数字")
-                    except ValueError:
-                        print("  ⚠️ 请输入数字")
-            except EOFError:
-                pass
+        if sys.platform != 'win32':
+            import select
+            import termios
+            import tty
+            fd = sys.stdin.fileno()
+            old_settings = termios.tcgetattr(fd)
+            tty.setcbreak(fd)
 
-        # 启动输入线程
-        input_thread = threading.Thread(target=_read_input, daemon=True)
-        input_thread.start()
+        try:
+            while time.time() - start_time < timeout:
+                remaining = int(timeout - (time.time() - start_time))
+                if remaining != last_remaining:
+                    # \033[K 清除到行尾
+                    sys.stdout.write(f"\r  ⏳ 剩余 {remaining}s | >>> 输入选项编号: {result_str}\033[K")
+                    sys.stdout.flush()
+                    last_remaining = remaining
 
-        # 倒计时显示
-        remaining = int(timeout)
-        while remaining > 0 and not input_done.is_set():
-            if remaining <= 10 or remaining % 5 == 0:
-                sys.stdout.write(f"\r  ⏳ 剩余 {remaining}s...  ")
-                sys.stdout.flush()
-            input_done.wait(1)
-            remaining -= 1
+                char = None
+                if sys.platform == 'win32':
+                    import msvcrt
+                    if msvcrt.kbhit():
+                        try:
+                            char = msvcrt.getch().decode('utf-8')
+                        except UnicodeDecodeError:
+                            pass
+                else:
+                    import select
+                    if select.select([sys.stdin], [], [], 0) == ([sys.stdin], [], []):
+                        char = sys.stdin.read(1)
 
-        if not input_done.is_set():
-            print(f"\r  ⏰ 时间到！自动选择中...        ")
+                if char:
+                    if char in ('\r', '\n'):
+                        print()
+                        try:
+                            choice = int(result_str.strip())
+                            if 1 <= choice <= max_option:
+                                return choice - 1
+                            else:
+                                print(f"  ⚠️ 请输入 1-{max_option} 之间的数字")
+                                result_str = ""
+                                last_remaining = -1
+                        except ValueError:
+                            print("\n  ⚠️ 请输入数字")
+                            result_str = ""
+                            last_remaining = -1
+                    elif char in ('\x08', '\x7f'): # backspace
+                        if result_str:
+                            result_str = result_str[:-1]
+                            last_remaining = -1
+                    else:
+                        if char.isprintable():
+                            result_str += char
+                            last_remaining = -1
 
-        input_done.set()  # 确保输入线程也能退出
-        return result[0]
+                time.sleep(0.05)
+        finally:
+            if sys.platform != 'win32':
+                import termios
+                termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+
+        print(f"\r  ⏰ 时间到！自动选择中...\033[K")
+        return None

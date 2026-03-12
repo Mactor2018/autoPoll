@@ -37,6 +37,8 @@ class PollMonitor:
         self._running = False
         self._answered_polls = set()
         self._firehose_token = None
+        self._last_firehose_message: Optional[str] = None
+        self._last_firehose_time: float = 0
         self._retry_count = 0
         self._max_retries = 5
 
@@ -89,6 +91,18 @@ class PollMonitor:
             message = data.get('message')
             if not message:
                 return None
+
+            current_time = time.time()
+            
+            # Skip processing if the poll hasn't changed AND we checked recently (e.g. within 15 seconds)
+            # This prevents tight loops, but forces a periodic re-check because Firehose
+            # doesn't include 'state' (opened/locked) in the message string.
+            if message == self._last_firehose_message and (current_time - self._last_firehose_time) < 15:
+                # 15 seconds cooldown for checking the same poll
+                return None
+
+            self._last_firehose_message = message
+            self._last_firehose_time = current_time
 
             poll_info = json.loads(message)
             poll_uid = poll_info.get('uid')

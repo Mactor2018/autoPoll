@@ -118,15 +118,19 @@ def run_cli(config: Config, auto_mode: bool = False):
                         break
 
                     if auto_mode:
-                        voter.vote(poll_uid)
+                        result = voter.vote(poll_uid)
                     else:
-                        voter.interactive_vote(
+                        result = voter.interactive_vote(
                             poll_uid,
                             timeout=config.user_choice_timeout
                         )
 
-                    monitor.mark_answered(poll_uid)
-                    logger.info(_("main.voted_count", count=monitor.answered_count))
+                    if result and result.get("status") == "locked":
+                        # Do not mark as answered, monitor will detect it again
+                        pass
+                    else:
+                        monitor.mark_answered(poll_uid)
+                        logger.info(_("main.voted_count", count=monitor.answered_count))
 
                 for _tick in range(int(config.poll_interval * 10)):
                     if _shutdown:
