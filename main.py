@@ -125,12 +125,13 @@ def run_cli(config: Config, auto_mode: bool = False):
                             timeout=config.user_choice_timeout
                         )
 
-                    if result and result.get("status") == "locked":
-                        # Do not mark as answered, monitor will detect it again
-                        pass
-                    else:
+                    if result and result.get("status") == "success":
                         monitor.mark_answered(poll_uid)
                         logger.info(_("main.voted_count", count=monitor.answered_count))
+                    else:
+                        # Do not mark as answered if 'locked', 'failed', or None (error).
+                        # Monitor will wait out the 15s cooldown and check again.
+                        pass
 
                 for _tick in range(int(config.poll_interval * 10)):
                     if _shutdown:

@@ -100,13 +100,7 @@ class Voter:
                 error_data = r.json()
                 error_detail = str(error_data).lower()
                 if 'locked' in error_detail:
-                    logger.warning(f"🔒 Poll 被锁定，主持人尚未开放投票，记录为失败。")
-                    self.history.record_vote(
-                        poll_id=poll_uid, poll_title=poll_title,
-                        selected_option=str(option_value),
-                        selected_option_id=option_id,
-                        status="locked", response_code=422,
-                    )
+                    logger.warning(f"🔒 Poll 被锁定，主持人尚未开放投票。")
                     return {"status": "locked", "code": 422}
             except (ValueError, KeyError):
                 pass
@@ -129,7 +123,10 @@ class Voter:
         )
 
         try:
-            return r.json()
+            data = r.json()
+            if isinstance(data, dict):
+                data["status"] = status
+            return data
         except ValueError:
             return {"status": status, "code": r.status_code}
 
@@ -155,12 +152,8 @@ class Voter:
             self._last_locked_poll = None
 
             if not options:
-                logger.warning(f"Poll [{poll_uid}] 没有可选选项，跳过。")
-                self.history.record_vote(
-                    poll_id=poll_uid, poll_title=poll_title,
-                    selected_option="N/A", selected_option_id=0,
-                    status="skipped", response_code=0,
-                )
+                # Do not record vote history for polls without options (likely closed or unsupported)
+                logger.warning(f"Poll [{poll_uid}] 没有可选选项 (状态: {state})，跳过。")
                 return None
 
             selected = random.choice(options)
@@ -210,12 +203,8 @@ class Voter:
             self._last_locked_poll = None
 
             if not options:
-                logger.warning(f"Poll [{poll_uid}] 没有可选选项，跳过。")
-                self.history.record_vote(
-                    poll_id=poll_uid, poll_title=poll_title,
-                    selected_option="N/A", selected_option_id=0,
-                    status="skipped", response_code=0,
-                )
+                # Do not record vote history for polls without options (likely closed or unsupported)
+                logger.warning(f"Poll [{poll_uid}] 没有可选选项 (状态: {state})，跳过。")
                 return None
 
             option_values = [

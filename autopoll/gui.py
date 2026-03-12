@@ -520,6 +520,16 @@ class AutoPollGUI:
             poll_data = self.voter.get_poll_options(poll_uid)
             options = poll_data.get('options', [])
             poll_title = poll_data.get('title', '未知标题')
+            state = poll_data.get('state', 'opened')
+
+            if state != 'opened':
+                # GUI specific tracking to avoid spamming the log repeatedly for the same locked poll
+                if getattr(self, '_last_locked_poll', None) != poll_uid:
+                    self._append_log(_("vote.poll_title", title=f"🔒 {poll_title} (Waiting for unlock...)"))
+                    self._last_locked_poll = poll_uid
+                return
+            
+            self._last_locked_poll = None
 
             if not options:
                 self._append_log(_("gui.log.no_options", uid=poll_uid))
@@ -560,10 +570,15 @@ class AutoPollGUI:
                 poll_uid, option_id, option_value, poll_title
             )
 
-            self.monitor.mark_answered(poll_uid)
-
-            # 更新 UI
-            success = result is not None and result.get("status") != "failed"
+            # 更新 UI: 只有真正的 success 才算成功
+            success = result is not None and result.get("status") == "success"
+            
+            # 如果仅仅是锁定，不记入已回答，让监控有机会重新抓取
+            if result and result.get("status") == "locked":
+                success = False
+            else:
+                self.monitor.mark_answered(poll_uid)
+            
             ts = time.strftime("%Y-%m-%d %H:%M:%S")
             self._add_history_row(ts, poll_title, str(option_value), success)
 
