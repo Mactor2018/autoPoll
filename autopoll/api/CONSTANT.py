@@ -1,6 +1,8 @@
 import os
 
-ENV_PATH=".env"
+# 获取当前文件所在文件夹的绝对路径
+_BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ENV_PATH = os.path.join(_BASE_DIR, ".env")
 
 QUESTION_TEMPLATE="""
 4.2 In One-to-One relationships, FK should be in which side?
@@ -43,9 +45,11 @@ def load_env():
             for line in f:
                 line = line.strip()
                 if line and not line.startswith('#'):
-                    key, value = line.split('=', 1)
-                    key = key.strip()
-                    value = value.split(' #')[0].strip().strip('"').strip("'")
+                    if '=' not in line:
+                        continue
+                    parts = line.split('=', 1)
+                    key = parts[0].strip()
+                    value = parts[1].split(' #')[0].strip().strip('"').strip("'")
                     os.environ[key] = value
     else:
         print(f"Warning: {ENV_PATH} not found")

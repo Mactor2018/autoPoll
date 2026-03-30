@@ -55,6 +55,19 @@ AutoPoll is an advanced monitoring and voting tool for [PollEverywhere](https://
    - `python main.py` (Interactive CLI)
    - `python main.py --auto` (Fully Automatic)
 
+### 🤖 LLM Auto-Reply (Experimental)
+Automatically fetch recommended answers from LLMs (e.g., DeepSeek) and provide smart voting suggestions.
+1. **Configuration**: Create/Edit the `.env` file at `autopoll/api/.env`:
+   ```env
+   PROVIDER="deepseek-chat"
+   PROVIDER_URL="https://api.deepseek.com"
+   API_KEY="your_api_key_here"
+   ```
+2. **Run**: Use the `--llm` flag:
+   - `python main.py --llm` (CLI with 80s countdown)
+   - `python main.py --gui --llm` (GUI with 80s countdown)
+   - The timeout is enforced to at least 80s (+60s extra buffer if needed) for LLM reasoning.
+
 ---
 
 <a name="chinese"></a>
@@ -107,6 +120,19 @@ AutoPoll 是一个为 [PollEverywhere](https://pollev.com/) 准备的高级自�
    - `python main.py --gui` (图形界面模式)
    - `python main.py` (默认交互模式)
    - `python main.py --auto` (纯自动随机模式)
+
+### 🤖 LLM 智能答题 (实验性特性)
+自动调用大模型（如 DeepSeek）分析题目并提供高匹配度的答题建议。
+1. **环境配置**：在 `autopoll/api/.env` 文件中配置 API 信息：
+   ```env
+   PROVIDER="deepseek-chat"
+   PROVIDER_URL="https://api.deepseek.com"
+   API_KEY="你的 API 密钥"
+   ```
+2. **运行方式**：启动时添加 `--llm` 参数：
+   - `python main.py --llm` (带 80s 倒计时与智能推荐)
+   - `python main.py --gui --llm` (图形界面模式)
+   - 开启后，系统将自动调整超时时间（最少 80s），并在大模型思考完毕后自动标记推荐选项。
 
 ### ⚠️ Disclaimer / 免责声明
 This tool is for educational purposes only. Please comply with the terms of service of the target platform and your institution.  

@@ -9,7 +9,11 @@ root_path = str(Path(__file__).resolve().parent.parent.parent)
 if root_path not in sys.path:
     sys.path.append(root_path)
 
-from CONSTANT import load_env, SYSTEM_PROMPT
+try:
+    from .CONSTANT import load_env, SYSTEM_PROMPT
+except (ImportError, ValueError):
+    from autopoll.api.CONSTANT import load_env, SYSTEM_PROMPT
+
 from autopoll.logger import setup_logger
 
 load_env()
@@ -48,17 +52,46 @@ def get_response(client, prompt, answer_truncate=False):
             {"role": "user", "content": prompt},
         ],
         stream=False,
-        extra_body={"thinking":{"type": "enabled"}}
+        # extra_body={"thinking":{"type": "enabled"}}
     )
     answer = response.choices[0].message.content
     if answer_truncate:
         answer = extract_answer(answer)
     return answer
 
+import concurrent.futures
+
 def get_n_responses(client, prompt, n_responses=5, answer_truncate=False):
-    with ThreadPoolExecutor(max_workers=n_responses) as executor:
-        futures = [executor.submit(get_response, client, prompt, answer_truncate) for _ in range(n_responses)]
-        results = [future.result() for future in futures]
+    results = []
+    required_responses = max(1, n_responses // 2 + 1)
+    
+    executor = ThreadPoolExecutor(max_workers=n_responses)
+    futures = [executor.submit(get_response, client, prompt, answer_truncate) for _ in range(n_responses)]
+    
+    try:
+        # 设定总超时为 160 秒，保证在 voter 的 180 秒之前返回部分结果
+        for future in concurrent.futures.as_completed(futures, timeout=160):
+            try:
+                res = future.result()
+                results.append(res)
+                
+                if len(results) >= required_responses:
+                    from collections import Counter
+                    counts = Counter(results)
+                    if counts.most_common(1)[0][1] >= required_responses:
+                        logger.info(f"提前得出多数派答案 ({counts.most_common(1)[0][1]}/{n_responses})")
+                        break
+                    elif len(results) == n_responses:
+                        break
+            except Exception as e:
+                logger.warning(f"单次 LLM 请求失败: {e}")
+    except concurrent.futures.TimeoutError:
+        logger.warning(f"LLM 批处理请求超时，使用已收集 of {len(results)} 个结果继续...")
+    finally:
+        # 关键修复点：使用 wait=False 关闭线程池，不需要等待那些还没跑完的“慢请求”
+        # 这样主流程可以立刻拿到结果并进行推荐，而慢线程会在后台慢慢结束或随进程退出
+        executor.shutdown(wait=False)
+            
     return results
 
 if __name__ == "__main__":
@@ -78,8 +111,17 @@ if __name__ == "__main__":
 [3] Depends on minimum cardinality
 [4] Both are ok
     """
-    num_requests = 8
+
+    example_question_3 = """
+    Which WHERE clause is correct
+==================================================
+  [1] WHERE OffTerm = 'FALL' AND OffYear = 2002 OR OffTerm = 'WINTER' AND OffYear = 2003
+  [2] WHERE (OffTerm = 'FALL' OR OffTerm = 'WINTER') AND (OffYear = 2002 OR OffYear = 2003)
+  [3] WHERE (OffTerm = 'FALL' AND OffYear = 2002} OR (OffTerm = 'WINTER' AND OffYear = 2003}
+  [4] WHERE OffTerm IN ('FALL', 'WINTER') AND OffYear IN (2002, 2003)   
+    """
+    num_requests = 3
     logger.info(f"Starting {num_requests} concurrent requests...")
-    responses = get_n_responses(client, example_question_2, num_requests, False)
+    responses = get_n_responses(client, example_question_3, num_requests, True)
     for i, res in enumerate(responses):
         logger.info(f"Response {i+1}: {res}")

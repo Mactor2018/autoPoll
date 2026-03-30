@@ -150,6 +150,7 @@ class Voter:
             
             responses = get_n_responses(client, prompt, num_requests, answer_truncate=True)
             if not responses:
+                logger.warning(f"🤖 LLM 未返回有效结果，请求失败或超时。")
                 return None
                 
             # Find most frequent response
@@ -304,18 +305,38 @@ class Voter:
             else:
                 selected = None
                 if llm_future:
-                    try:
-                        # Waiting a tiny bit just in case it finishes at the exact same sec as timeout
-                        llm_idx = llm_future.result(timeout=1)
-                        if llm_idx is not None:
-                            selected = options[llm_idx]
-                            logger.info(f"⏰ 超时！使用 LLM 推荐: {selected.get('value', selected.get('keyword', '?'))}")
-                    except Exception as e:
-                        pass
+                    if not llm_future.done():
+                        print(f"\n  🤖 LLM 仍在思考中，为它最多延长 60 秒等待...")
+                        user_choice_extra = self._input_with_timeout(60, len(options), break_future=llm_future)
+                        if user_choice_extra == -2:
+                            # LLM returned during the extra 60s!
+                            try:
+                                llm_idx = llm_future.result(timeout=1)
+                                if llm_idx is not None:
+                                    selected = options[llm_idx]
+                                    logger.info(f"⏰ LLM 结束思考！使用 LLM 推荐: {selected.get('value', selected.get('keyword', '?'))}")
+                            except Exception:
+                                pass
+                        elif user_choice_extra is not None and user_choice_extra >= 0:
+                            selected = options[user_choice_extra]
+                            logger.info(f"👤 用户手动选择了(延时期间): {option_values[user_choice_extra]}")
+                        else:
+                            # Timed out again
+                            pass
+                    else:
+                        # LLM already done
+                        try:
+                            # Waiting a tiny bit just in case it finishes at the exact same sec as timeout
+                            llm_idx = llm_future.result(timeout=1)
+                            if llm_idx is not None:
+                                selected = options[llm_idx]
+                                logger.info(f"⏰ 超时！使用 LLM 推荐: {selected.get('value', selected.get('keyword', '?'))}")
+                        except Exception as e:
+                            pass
                 
                 if selected is None:
                     selected = random.choice(options)
-                    logger.info(f"⏰ 超时！随机选择: {selected.get('value', selected.get('keyword', '?'))}")
+                    logger.info(f"⏰ 超时！未获取到 LLM 返回，随机选择: {selected.get('value', selected.get('keyword', '?'))}")
 
             option_id = selected.get('id')
             option_value = selected.get('value', selected.get('keyword', '未知选项'))
@@ -336,13 +357,14 @@ class Voter:
             logger.error(f"❌ 未知错误: {e}")
             return None
 
-    def _input_with_timeout(self, timeout: float, max_option: int) -> Optional[int]:
+    def _input_with_timeout(self, timeout: float, max_option: int, break_future=None) -> Optional[int]:
         """
         带超时和倒计时的用户输入。不使用原生的 input() 以避免阻塞后台线程。
 
         :param timeout: 超时秒数
         :param max_option: 最大选项编号
-        :return: 用户选择的选项索引 (0-based)，或 None（超时）
+        :param break_future: 可选的 concurrent.futures.Future 对象，如果它完成则提前结束并返回 -2。
+        :return: 用户选择的选项索引 (0-based)，提前结束返回 -2，超时返回 None
         """
         import sys
         
@@ -360,6 +382,9 @@ class Voter:
 
         try:
             while time.time() - start_time < timeout:
+                if break_future is not None and break_future.done():
+                    return -2
+
                 remaining = int(timeout - (time.time() - start_time))
                 if remaining != last_remaining:
                     # \033[K 清除到行尾

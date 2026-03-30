@@ -199,7 +199,8 @@ def main():
 
     if args.llm:
         config._data["llm_enabled"] = True
-        config._data["user_choice_timeout"] = max(config.user_choice_timeout, 120)
+        # 鉴于关闭了 thinking 模式，将等待时间设为 80s
+        config._data["user_choice_timeout"] = max(config.user_choice_timeout, 80)
 
     if args.history:
         history_logger = VoteHistoryLogger(config.log_dir)
