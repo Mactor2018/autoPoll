@@ -54,3 +54,6 @@ revision_plan.md
 
 # .spec file
 *.spec
+
+# .env file
+.env
