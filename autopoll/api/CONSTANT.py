@@ -3,12 +3,12 @@ import os
 ENV_PATH=".env"
 
 QUESTION_TEMPLATE="""
-<No.> <Question Content>
+4.2 In One-to-One relationships, FK should be in which side?
 ==================================================
-  [1] <Option 1>
-  [2] <Option 2>
-  [3] <Option 3>
-  [4] <Option 4>
+[1] One side
+[2] Many side
+[3] Depends on minimum cardinality
+[4] Both are ok
 """
 
 SYSTEM_PROMPT=f"""
@@ -19,12 +19,22 @@ You are a helpful expert in Database.
 Please use your knowledge to answer the following question, among which there is ONLY one correct answer. 
 Your answer should be concise and accurate.
 If you find the question is ambiguous or missing information, please choose the most probable one.
-The question looks like this: {QUESTION_TEMPLATE}
+
+## Example:
+### Question: 
+
+{QUESTION_TEMPLATE}
+
+### Answer: 
+
+<Your reasoning process and analysis>
+(ans) Depends on minimum cardinality (/ans)
 
 ## Output Format:
+
 Do not call external tools.
 After outputing your thinking process and other analysis, you MUST output the final answer option in the following format (do not only reply the option number):
-'[a] <option> [/a]'
+'(ans) <option> (/ans)'
 """
 
 def load_env():
