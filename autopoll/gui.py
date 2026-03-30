@@ -223,7 +223,7 @@ class AutoPollGUI:
         ).pack(side="left")
 
         tk.Label(
-            header, text="v2.0",
+            header, text="v2.1.1",
             font=("Segoe UI", 10), fg="#6c7086", bg="#313244"
         ).pack(side="left", padx=(8, 0), pady=(5, 0))
 

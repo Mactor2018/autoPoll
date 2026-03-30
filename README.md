@@ -39,7 +39,8 @@ AutoPoll is an advanced monitoring and voting tool for [PollEverywhere](https://
      "answer_delay": 2,
      "user_choice_timeout": 30,
      "log_dir": "logs",
-     "language": "auto"
+     "language": "auto",
+     "llm_concurrency": 5
    }
    ```
    | Field | Description |
@@ -50,6 +51,7 @@ AutoPoll is an advanced monitoring and voting tool for [PollEverywhere](https://
    | `answer_delay` | Delay before submitting vote (seconds) |
    | `user_choice_timeout` | Seconds to wait for user choice before auto-submitting |
    | `language` | `"zh"` (Chinese), `"en"` (English), or `"auto"` (detect from system) |
+   | `llm_concurrency` | Number of concurrent API requests for LLM voting (default: 5) |
 3. **Run**:
    - `python main.py --gui` (GUI Mode)
    - `python main.py` (Interactive CLI)
@@ -104,8 +106,8 @@ AutoPoll 是一个为 [PollEverywhere](https://pollev.com/) 准备的高级自�
      "poll_interval": 5,
      "answer_delay": 2,
      "user_choice_timeout": 30,
-     "log_dir": "logs",
-     "language": "auto"
+     "language": "auto",
+     "llm_concurrency": 5
    }
    ```
    | 字段 | 说明 |
@@ -116,6 +118,7 @@ AutoPoll 是一个为 [PollEverywhere](https://pollev.com/) 准备的高级自�
    | `answer_delay` | 检测到 Poll 后延迟投票时间（秒） |
    | `user_choice_timeout` | 等待用户选择的超时时间（秒），超时自动提交 |
    | `language` | `"zh"`（中文）、`"en"`（英文）或 `"auto"`（根据系统语言自动判断） |
+   | `llm_concurrency` | LLM 投票时的 API 并发请求数（默认 5） |
 3. **运行方式**：
    - `python main.py --gui` (图形界面模式)
    - `python main.py` (默认交互模式)
