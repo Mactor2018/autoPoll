@@ -22,7 +22,8 @@ DEFAULT_CONFIG = {
     "answer_delay": 2,
     "user_choice_timeout": 30,
     "log_dir": "logs",
-    "language": "auto"
+    "language": "auto",
+    "llm_concurrency": 3
 }
 
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config.json")
@@ -112,6 +113,14 @@ class Config:
     @property
     def language(self) -> str:
         return self._data.get("language", "auto")
+
+    @property
+    def llm_concurrency(self) -> int:
+        return self._data.get("llm_concurrency", 3)
+
+    @property
+    def llm_enabled(self) -> bool:
+        return self._data.get("llm_enabled", False)
 
     def update_cookie(self, key: str, value: str):
         """更新单个 Cookie 值并保存。"""

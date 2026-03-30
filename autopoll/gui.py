@@ -180,9 +180,7 @@ class PollDialog(tk.Toplevel):
         self.destroy()
 
     def _on_timeout(self):
-        """超时，自动随机选择。"""
-        if self.selected_index is None:
-            self.selected_index = random.randint(0, len(self.options) - 1)
+        """超时，关闭对话框交由外部处理 fallback。"""
         self._cancelled = True
         self.destroy()
 
@@ -425,7 +423,7 @@ class AutoPollGUI:
 
         self.history_logger = VoteHistoryLogger(self.config.log_dir)
         self.monitor = PollMonitor(self.auth, poll_interval=self.config.poll_interval)
-        self.voter = Voter(self.auth, self.history_logger)
+        self.voter = Voter(self.auth, self.history_logger, config=self.config)
 
         self.monitor.start()
         self._monitoring = True
@@ -547,6 +545,13 @@ class AutoPollGUI:
                 self.root, poll_title, options,
                 timeout=self.config.user_choice_timeout
             )
+            
+            # 在后台启动 LLM 请求（如果有）
+            llm_future = None
+            if self.config and getattr(self.config, 'llm_enabled', False) and hasattr(self.voter, '_get_llm_recommendation'):
+                from concurrent.futures import ThreadPoolExecutor
+                executor = ThreadPoolExecutor(max_workers=1)
+                llm_future = executor.submit(self.voter._get_llm_recommendation, poll_title, option_values)
 
             # 等待对话框关闭
             self.root.wait_window(dialog)
@@ -556,7 +561,19 @@ class AutoPollGUI:
             if selected_idx is not None:
                 selected = options[selected_idx]
             else:
-                selected = random.choice(options)
+                selected = None
+                if llm_future:
+                    try:
+                        llm_idx = llm_future.result(timeout=1)
+                        if llm_idx is not None:
+                            selected = options[llm_idx]
+                            self._append_log(f"⏰ 超时! 使用 LLM 推荐: {selected.get('value', selected.get('keyword', '?'))}")
+                    except Exception:
+                        pass
+                
+                if selected is None:
+                    selected = random.choice(options)
+                    self._append_log(f"⏰ 超时! 随机选择: {selected.get('value', selected.get('keyword', '?'))}")
 
             option_id = selected.get('id')
             option_value = selected.get(

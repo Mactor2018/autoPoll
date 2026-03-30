@@ -96,7 +96,7 @@ def run_cli(config: Config, auto_mode: bool = False):
         logger.info(_("main.continue_anyway"))
 
     monitor = PollMonitor(auth, poll_interval=config.poll_interval)
-    voter = Voter(auth, history_logger)
+    voter = Voter(auth, history_logger, config=config)
 
     monitor.start()
 
@@ -184,6 +184,7 @@ def main():
     parser.add_argument('--history', action='store_true', help=_("argparse.history"))
     parser.add_argument('--auto', action='store_true', help=_("argparse.auto"))
     parser.add_argument('--gui', action='store_true', help=_("argparse.gui"))
+    parser.add_argument('--llm', action='store_true', help="Enable LLM auto-reply feature")
     parser.add_argument('--config', type=str, default=None, help=_("argparse.config"))
 
     args = parser.parse_args()
@@ -195,6 +196,10 @@ def main():
     except ConfigError as e:
         logger.info(str(e))
         return 0
+
+    if args.llm:
+        config._data["llm_enabled"] = True
+        config._data["user_choice_timeout"] = max(config.user_choice_timeout, 120)
 
     if args.history:
         history_logger = VoteHistoryLogger(config.log_dir)

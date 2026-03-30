@@ -48,3 +48,20 @@ def notify_new_poll(title: str, options: list[str] | None = None):
         )
     except Exception as e:
         logger.debug(f"Notification failed: {e}")
+
+def notify_llm_recommendation(title: str, recommendation: str):
+    """
+    发送 Windows 11 Toast 通知提醒 LLM 推荐答案。
+    """
+    if not _toast_available:
+        return
+
+    try:
+        notify(
+            title=f"🤖 AutoPoll AI 推荐",
+            body=f"{title}\n建议选择: {recommendation}",
+            app_id="AutoPoll",
+            duration="short",
+        )
+    except Exception as e:
+        logger.debug(f"LLM Notification failed: {e}")

@@ -34,15 +34,17 @@ class Voter:
     获取 poll 的选项列表，支持交互式和自动投票。
     """
 
-    def __init__(self, auth: Auth, history_logger: VoteHistoryLogger):
+    def __init__(self, auth: Auth, history_logger: VoteHistoryLogger, config=None):
         """
         初始化投票器。
 
         :param auth: 已认证的 Auth 实例
         :param history_logger: 投票历史记录器
+        :param config: Config 配置实例 (包含 llm_enabled)
         """
         self.auth = auth
         self.history = history_logger
+        self.config = config
         self._last_locked_poll = None
 
     def get_poll_options(self, poll_uid: str) -> dict:
@@ -130,6 +132,60 @@ class Voter:
         except ValueError:
             return {"status": status, "code": r.status_code}
 
+    def _get_llm_recommendation(self, poll_title: str, option_values: list[str]) -> Optional[int]:
+        if not self.config or not getattr(self.config, 'llm_enabled', False):
+            return None
+        
+        try:
+            import difflib
+            from collections import Counter
+            from autopoll.api.llm import client, get_n_responses
+
+            prompt = f"{poll_title}\n==================================================\n"
+            for i, opt in enumerate(option_values, 1):
+                prompt += f" [{i}] {opt}\n"
+            
+            num_requests = getattr(self.config, 'llm_concurrency', 3)
+            logger.info(f"🤖 正在请求 LLM 获取建议 (并发数: {num_requests})...")
+            
+            responses = get_n_responses(client, prompt, num_requests, answer_truncate=True)
+            if not responses:
+                return None
+                
+            # Find most frequent response
+            counts = Counter(responses)
+            best_ans = counts.most_common(1)[0][0]
+            
+            # Match with option_values
+            best_match_idx = None
+            highest_ratio = 0.0
+            for i, opt in enumerate(option_values):
+                ratio = difflib.SequenceMatcher(None, best_ans.lower(), opt.lower()).ratio()
+                if ratio > highest_ratio:
+                    highest_ratio = ratio
+                    best_match_idx = i
+                if best_ans.lower() in opt.lower() or opt.lower() in best_ans.lower():
+                    # Direct substring match
+                    if ratio < 0.5:
+                        highest_ratio = 0.5
+                        best_match_idx = i
+            
+            if best_match_idx is not None:
+                logger.info(f"🤖 LLM 建议选项: {option_values[best_match_idx]} (匹配度: {highest_ratio:.2f})")
+                
+                # 发送系统通知
+                try:
+                    from .notifier import notify_llm_recommendation
+                    notify_llm_recommendation(poll_title, option_values[best_match_idx])
+                except Exception:
+                    pass
+                
+                return best_match_idx
+        except Exception as e:
+            logger.error(f"🤖 LLM 请求失败: {e}")
+            
+        return None
+
     def vote(self, poll_uid: str) -> Optional[dict]:
         """
         对指定 poll 随机投票（自动模式，不等待用户）。
@@ -156,7 +212,16 @@ class Voter:
                 logger.warning(f"Poll [{poll_uid}] 没有可选选项 (状态: {state})，跳过。")
                 return None
 
-            selected = random.choice(options)
+            selected = None
+            if self.config and getattr(self.config, 'llm_enabled', False):
+                option_values = [o.get('value', o.get('keyword', '未知选项')) for o in options]
+                llm_idx = self._get_llm_recommendation(poll_title, option_values)
+                if llm_idx is not None:
+                    selected = options[llm_idx]
+
+            if selected is None:
+                selected = random.choice(options)
+            
             option_id = selected.get('id')
             option_value = selected.get('value', selected.get('keyword', '未知选项'))
 
@@ -214,13 +279,20 @@ class Voter:
             # 发送系统通知
             notify_new_poll(poll_title, option_values)
 
+            # 在后台启动 LLM 请求（如果有）
+            llm_future = None
+            if self.config and getattr(self.config, 'llm_enabled', False):
+                from concurrent.futures import ThreadPoolExecutor
+                executor = ThreadPoolExecutor(max_workers=1)
+                llm_future = executor.submit(self._get_llm_recommendation, poll_title, option_values)
+
             # 在终端显示选项
             print(f"\n\033[96m{'='*50}")
             print(f"  🆕 新 Poll: {poll_title}")
             print(f"{'='*50}\033[0m")
             for i, val in enumerate(option_values, 1):
                 print(f"  \033[93m[{i}]\033[0m {val}")
-            print(f"\n  ⏳ 请在 {int(timeout)} 秒内输入选项编号（超时将自动随机选择）")
+            print(f"\n  ⏳ 请在 {int(timeout)} 秒内输入选项编号（超时将自动选择）")
             print(f"  \033[90m{'─'*50}\033[0m")
 
             # 等待用户输入（带超时）
@@ -230,8 +302,20 @@ class Voter:
                 selected = options[user_choice]
                 logger.info(f"👤 用户手动选择了: {option_values[user_choice]}")
             else:
-                selected = random.choice(options)
-                logger.info(f"⏰ 超时！随机选择: {selected.get('value', selected.get('keyword', '?'))}")
+                selected = None
+                if llm_future:
+                    try:
+                        # Waiting a tiny bit just in case it finishes at the exact same sec as timeout
+                        llm_idx = llm_future.result(timeout=1)
+                        if llm_idx is not None:
+                            selected = options[llm_idx]
+                            logger.info(f"⏰ 超时！使用 LLM 推荐: {selected.get('value', selected.get('keyword', '?'))}")
+                    except Exception as e:
+                        pass
+                
+                if selected is None:
+                    selected = random.choice(options)
+                    logger.info(f"⏰ 超时！随机选择: {selected.get('value', selected.get('keyword', '?'))}")
 
             option_id = selected.get('id')
             option_value = selected.get('value', selected.get('keyword', '未知选项'))
